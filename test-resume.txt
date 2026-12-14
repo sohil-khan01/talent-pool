@@ -1,0 +1,50 @@
+RAHUL SHARMA
+
+Email: rahul.sharma@gmail.com
+Phone: +91-9876543210
+Location: Bangalore
+
+PROFESSIONAL SUMMARY
+Experienced Full Stack Developer with 3+ years of experience in building scalable web applications using modern technologies. Proficient in React, Node.js, and MongoDB.
+
+TECHNICAL SKILLS
+• Languages: JavaScript, TypeScript, Python, Java
+• Frontend: React, Redux, HTML5, CSS3, Tailwind CSS
+• Backend: Node.js, Express.js, REST API, GraphQL
+• Database: MongoDB, MySQL, PostgreSQL
+• Tools: Git, Docker, AWS, Jenkins
+
+WORK EXPERIENCE
+
+Senior Software Engineer | Tech Solutions Pvt Ltd | 2022 - Present
+• Developed and maintained multiple web applications using React and Node.js
+• Implemented microservices architecture improving system scalability by 40%
+• Led a team of 3 junior developers and conducted code reviews
+
+Software Developer | Digital Innovations | 2020 - 2022
+• Built responsive web applications using React and Express.js
+• Optimized database queries reducing response time by 30%
+• Collaborated with cross-functional teams in Agile environment
+
+EDUCATION
+
+Bachelor of Technology in Computer Science
+ABC College of Engineering, Mumbai
+Graduated: 2020
+CGPA: 8.5/10
+
+PROJECTS
+
+E-Commerce Platform
+• Built full-stack e-commerce application with payment integration
+• Technologies: React, Node.js, MongoDB, Stripe API
+• Features: User authentication, product catalog, order management
+
+Task Management System
+• Developed real-time task tracking application
+• Technologies: React, Socket.io, Express, PostgreSQL
+• Implemented drag-and-drop interface and notifications
+
+CERTIFICATIONS
+• AWS Certified Developer - Associate
+• MongoDB Certified Developer

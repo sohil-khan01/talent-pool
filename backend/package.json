@@ -1,0 +1,52 @@
+{
+  "name": "tpms-backend",
+  "version": "1.0.0",
+  "description": "Talent Pool Management System - Node.js Backend",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "seed:tests": "node src/seeders/seedTests.js",
+    "seed:new-categories": "node src/seeders/seedNewCategories.js",
+    "seed:final": "node src/seeders/seedFinalCategories.js --apply",
+    "test:parser": "node --test",
+    "test": "jest --detectOpenHandles",
+    "test:watch": "jest --watch",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "talent",
+    "recruitment",
+    "management"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.5.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-validator": "^7.0.0",
+    "helmet": "^7.0.0",
+    "joi": "^17.11.0",
+    "jsonwebtoken": "^9.0.2",
+    "lodash": "^4.17.21",
+    "mammoth": "^1.13.1",
+    "moment": "^2.29.4",
+    "mongoose": "^7.5.0",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^10.6.1",
+    "pdf-parse": "^1.1.1",
+    "sharp": "^0.35.5",
+    "uuid": "^14.0.3"
+  },
+  "devDependencies": {
+    "eslint": "^8.50.0",
+    "jest": "^29.7.0",
+    "nodemon": "^3.0.1",
+    "prettier": "^3.0.3",
+    "supertest": "^6.3.3"
+  }
+}

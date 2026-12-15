@@ -12,21 +12,35 @@ const createTransporter = () => {
     service: 'gmail',
     auth: {
       user: process.env.GMAIL_USER,
-      pass: process.env.GMAIL_APP_PASSWORD,
+      pass: String(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, ''),   // Google shows it as "abcd efgh ijkl mnop"
     },
   });
 };
 
+/** Turns the raw mail-server error into something the person using the app can act on. */
+const explainMailError = (err) => {
+  if (err.code === 'EAUTH' || err.responseCode === 535) {
+    return 'Gmail rejected the login. GMAIL_USER or GMAIL_APP_PASSWORD in backend/.env is wrong or revoked. '
+      + 'Turn on 2-Step Verification for that Google account, create an App Password at https://myaccount.google.com/apppasswords, '
+      + 'put the 16 letters (no spaces) in GMAIL_APP_PASSWORD, and restart the backend.';
+  }
+  if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'].includes(err.code)) return 'Could not reach the Gmail server. Check the internet connection and try again.';
+  return err.message;
+};
+
 export const sendEmail = async ({ to, subject, html, text }) => {
   const transporter = createTransporter();
-  const info = await transporter.sendMail({
-    from: `"Talent Pool Team" <${process.env.GMAIL_USER}>`,
-    to,
-    subject,
-    html,
-    text: text || html.replace(/<[^>]*>/g, ''),
-  });
-  return info;
+  try {
+    return await transporter.sendMail({
+      from: `"Talent Pool Team" <${process.env.GMAIL_USER}>`,
+      to,
+      subject,
+      html,
+      text: text || html.replace(/<[^>]*>/g, ''),
+    });
+  } catch (err) {
+    throw Object.assign(new Error(explainMailError(err)), { status: 502 });
+  }
 };
 
 /**

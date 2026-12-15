@@ -4,6 +4,7 @@ import { candidatesAPI, handleAPIError } from '../utils/api';
 import { HiExclamationTriangle, HiMagnifyingGlass, HiArrowDownTray } from 'react-icons/hi2';
 import ImageZoomModal from './ImageZoomModal';
 import { PageLoader } from './PageLoader';
+import { toast } from '../utils/toast';
 
 const SOURCE_LABELS = {
   LINKEDIN_SOURCED: 'LinkedIn',
@@ -228,7 +229,7 @@ const AllCandidates = ({ darkMode, onViewCandidate }) => {
 
   const exportToCSV = () => {
     if (!candidates || candidates.length === 0) {
-      alert('No data to export');
+      toast.warning('No data to export');
       return;
     }
     const headers = ['Name', 'Email', 'Phone', 'Title', 'Location', 'Experience', 'Skills', 'Source', 'Status'];

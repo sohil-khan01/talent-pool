@@ -6,7 +6,9 @@ import {
   HiFunnel, HiDocumentText, HiChevronDown, HiChevronRight,
 } from 'react-icons/hi2';
 import { InlineLoader } from './PageLoader';
-import { jdAPI, handleAPIError, pipelineAPI, candidatesAPI, testResultsAPI, interviewScheduleAPI } from '../utils/api';
+import { jdAPI, handleAPIError, pipelineAPI, candidatesAPI, testResultsAPI, interviewScheduleAPI, searchAPI } from '../utils/api';
+import { PipelineHealthBar, PipelineInsightBlock } from './ai/PipelineAi';
+import { toast } from '../utils/toast';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const COLUMNS = {
@@ -43,7 +45,7 @@ const getInitials = (n)  => (n||'NA').split(' ').map(w=>w[0]).slice(0,2).join(''
 const scoreColor  = (id) => COLUMN_SCORE[id]  || COLUMN_SCORE.applied;
 
 // ─── Candidate Detail Modal ───────────────────────────────────────────────────
-const CandidateModal = ({ candidate, column, onClose, darkMode }) => {
+const CandidateModal = ({ candidate, column, onClose, darkMode, jobId }) => {
   const [downloading, setDownloading] = useState(false);
   if (!candidate) return null;
 
@@ -52,7 +54,7 @@ const CandidateModal = ({ candidate, column, onClose, darkMode }) => {
     if (downloading) return;
     setDownloading(true);
     try { await candidatesAPI.downloadResume(candidate._backendId); }
-    catch (err) { alert(handleAPIError(err)); }
+    catch (err) { toast.error(handleAPIError(err)); }
     finally { setDownloading(false); }
   };
 
@@ -122,6 +124,9 @@ const CandidateModal = ({ candidate, column, onClose, darkMode }) => {
               ))}
             </div>
           )}
+
+          {/* AI insight: summary, next step and risks for this candidate and job */}
+          <PipelineInsightBlock jobId={jobId} candidateId={candidate._backendId} darkMode={darkMode} />
 
           {/* Download */}
           <button onClick={handleDownload} disabled={downloading}
@@ -263,7 +268,7 @@ const CandidateCard = ({ candidate, index, column, darkMode, onOpen, onSendTestL
     if (downloading) return;
     setDl(true);
     try { await candidatesAPI.downloadResume(candidate._backendId); }
-    catch (err) { alert(handleAPIError(err)); }
+    catch (err) { toast.error(handleAPIError(err)); }
     finally { setDl(false); }
   };
 
@@ -436,6 +441,24 @@ const HiringPipeline = ({ darkMode }) => {
     return `JD #${jd.id}`;
   };
 
+  // Fill every card with its real match score for this JD (cards are created with score 0)
+  const enrichScores = async (jdId) => {
+    try {
+      const rows = await searchAPI.byJDId(jdId);
+      const byId = new Map((Array.isArray(rows) ? rows : []).map((r) => [String(r.candidateId), r]));
+      setCandidates(prev => {
+        const next = {};
+        for (const stage of Object.keys(prev)) {
+          next[stage] = prev[stage].map(c => {
+            const r = byId.get(String(c._backendId));
+            return r ? { ...c, score: r.score, exp: r.totalExperienceYears ?? c.exp, tags: (r.matchedSkills || []).slice(0, 3), role: r.title || c.role } : c;
+          });
+        }
+        saveStages(jdId, next);
+        return next;
+      });
+    } catch (e) { console.warn('Match scores unavailable:', e.message); }
+  };
   const handleJDSearch = async (jdId) => {
     setSelectedJDId(jdId); selectedJDIdRef.current = jdId;
     setMapStatus(null); setJdSearchError(null);
@@ -489,6 +512,7 @@ const HiringPipeline = ({ darkMode }) => {
         saveStages(jdId, updated);
         return updated;
       });
+      await enrichScores(jdId);
     } catch(err) { setJdSearchError(handleAPIError(err)); }
     finally { setJdSearching(false); }
   };
@@ -754,6 +778,14 @@ const HiringPipeline = ({ darkMode }) => {
             </div>
           </div>
 
+          {selectedJDId && (
+            <PipelineHealthBar
+              jobId={selectedJDId}
+              signature={COLUMN_ORDER.map((k) => candidates[k]?.length || 0).join('-')}
+              darkMode={darkMode}
+            />
+          )}
+
           {/* Kanban board */}
           <div className="flex-1 min-h-0 overflow-hidden p-2 sm:p-3">
             <DragDropContext onDragEnd={onDragEnd}>
@@ -781,7 +813,7 @@ const HiringPipeline = ({ darkMode }) => {
       </div>
 
       {/* Modals */}
-      {modal && modalCol && <CandidateModal candidate={modal} column={modalCol} onClose={()=>setModal(null)} darkMode={darkMode}/>}
+      {modal && modalCol && <CandidateModal key={modal.id} candidate={modal} column={modalCol} onClose={()=>setModal(null)} darkMode={darkMode} jobId={selectedJDId}/>}
       {examModal && <ExamModal result={examModal} onClose={()=>setExamModal(null)} darkMode={darkMode}/>}
     </div>
   );

@@ -26,6 +26,7 @@ import {
 import { FaGithub, FaLinkedin, FaCertificate } from 'react-icons/fa';
 import ImageZoomModal from './ImageZoomModal';
 import { PageLoader } from './PageLoader';
+import { toast } from '../utils/toast';
 
 // Turns the /candidate/profile/:id response into the shape this screen renders.
 const asArray = (v) => (Array.isArray(v) ? v : []);
@@ -268,7 +269,7 @@ const CandidateProfile = ({ candidateId: propCandidateId, darkMode }) => {
       await candidatesAPI.downloadResume(candidate.id);
     } catch (error) {
       console.error('Failed to download resume:', error);
-      alert(error.message?.includes('not found') || error.message?.includes('404')
+      toast.error(error.message?.includes('not found') || error.message?.includes('404')
         ? 'No resume file found for this candidate. Please upload a resume first.'
         : 'Failed to download resume: ' + error.message);
     } finally {
@@ -281,13 +282,13 @@ const CandidateProfile = ({ candidateId: propCandidateId, darkMode }) => {
     if (file) {
       // Validate file type
       if (!file.type.startsWith('image/')) {
-        alert('Please select a valid image file');
+        toast.warning('Please select a valid image file');
         return;
       }
       
       // Validate file size (max 5MB)
       if (file.size > 5 * 1024 * 1024) {
-        alert('Image size must be less than 5MB');
+        toast.warning('Image size must be less than 5MB');
         return;
       }
       
@@ -304,7 +305,7 @@ const CandidateProfile = ({ candidateId: propCandidateId, darkMode }) => {
 
   const handleUploadProfileImage = async () => {
     if (!imageFile) {
-      alert('Please select an image first');
+      toast.warning('Please select an image first');
       return;
     }
 
@@ -321,10 +322,10 @@ const CandidateProfile = ({ candidateId: propCandidateId, darkMode }) => {
       setShowImageModal(false);
       setImageFile(null);
       setImagePreview(null);
-      alert('Profile image updated successfully!');
+      toast.success('Profile image updated successfully!');
     } catch (error) {
       console.error('Failed to upload profile image:', error);
-      alert('Failed to upload profile image: ' + error.message);
+      toast.error('Failed to upload profile image: ' + error.message);
     } finally {
       setUploadingImage(false);
     }
@@ -364,7 +365,7 @@ const CandidateProfile = ({ candidateId: propCandidateId, darkMode }) => {
       } else {
         errorMessage += 'Please check permissions and try again.';
       }
-      alert(errorMessage);
+      toast.error(errorMessage);
       setCameraActive(false);
     }
   };

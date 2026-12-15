@@ -1,10 +1,10 @@
-import express from 'express';
+import {Router} from 'express';
 import multer from 'multer';
 import * as pub from '../controllers/publicController.js';
 import { authenticateCandidate } from '../middleware/auth.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 
-const router = express.Router();
+const router = Router();
 const photo = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } }).any();
 
 // Registration and sign-in are open to anyone, so they are rate limited per IP

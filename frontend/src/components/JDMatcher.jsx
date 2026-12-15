@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { jdAPI, handleAPIError } from '../utils/api';
 import { HiDocumentText, HiSparkles } from 'react-icons/hi2';
+import { JdAnalysisCard, MatchList } from './ai/JdMatcherAi';
+import { toast } from '../utils/toast';
 
 const JDMatcher = ({ darkMode }) => {
   const navigate = useNavigate();
@@ -17,7 +19,7 @@ const JDMatcher = ({ darkMode }) => {
       // Validate file type
       const validTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
       if (!validTypes.includes(file.type)) {
-        alert('Please upload a valid file (PDF, DOC, DOCX, or TXT)');
+        toast.warning('Please upload a valid file (PDF, DOC, DOCX, or TXT)');
         return;
       }
       setJdFile(file);
@@ -41,7 +43,6 @@ const JDMatcher = ({ darkMode }) => {
       });
       
       setOptimizedJD(optimizedResult);
-      alert('JD optimized successfully! You can now view matches in Uploaded JDs page.');
       
       // Reset form
       setJdFile(null);
@@ -193,7 +194,7 @@ const JDMatcher = ({ darkMode }) => {
               JD Optimized Successfully!
             </h4>
             <p className={`text-xs sm:text-sm mb-4 ${darkMode ? 'text-green-300' : 'text-green-800'}`}>
-              Your job description has been optimized and saved. You can now view matching candidates in the Uploaded JDs page.
+              Your job description has been optimized and saved. The AI analysis and the best matching candidates are shown below.
             </p>
             <button
               onClick={() => navigate('/uploaded-jds')}
@@ -204,14 +205,26 @@ const JDMatcher = ({ darkMode }) => {
           </div>
         )}
 
+        {optimizedJD && (optimizedJD.id || optimizedJD._id) && (
+          <div className="space-y-4 sm:space-y-6 mb-4 sm:mb-6">
+            <JdAnalysisCard key={'a' + (optimizedJD.id || optimizedJD._id)} jdId={optimizedJD.id || optimizedJD._id} darkMode={darkMode} />
+            <MatchList
+              key={'m' + (optimizedJD.id || optimizedJD._id)}
+              jdId={optimizedJD.id || optimizedJD._id}
+              darkMode={darkMode}
+              onView={(id) => navigate(`/candidate/${id}`)}
+              onMessage={(id) => navigate('/messaging', { state: { candidateIds: [id] } })}
+            />
+          </div>
+        )}
         <div className={`${darkMode ? 'bg-purple-900/20 border-purple-800' : 'bg-purple-50 border-purple-200'} border rounded-lg p-4 sm:p-6`}>
           <h4 className={`font-semibold mb-2 flex items-center gap-2 text-sm sm:text-base ${darkMode ? 'text-purple-400' : 'text-purple-900'}`}>
             <HiSparkles className="w-4 h-4 sm:w-5 sm:h-5" />
             AI-Powered JD Optimization
           </h4>
           <p className={`text-xs sm:text-sm ${darkMode ? 'text-purple-300' : 'text-purple-800'}`}>
-            Our AI optimizes your job description for better candidate matching. After optimization, 
-            visit the "Uploaded JDs" page to view all your JDs and see matching candidates for each one.
+            Our AI reads your job description, lists the must-have skills, points out what to improve, suggests interview
+            questions and ranks your candidates. All your saved JDs are in the "Uploaded JDs" page.
           </p>
         </div>
       </div>

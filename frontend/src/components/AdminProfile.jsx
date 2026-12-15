@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react';
 import { membersAPI, handleAPIError } from '../utils/api';
 import { HiEnvelope, HiPhone, HiBuildingOffice2, HiMapPin, HiCalendar, HiUsers, HiCalendarDays, HiCheckCircle, HiBolt } from 'react-icons/hi2';
 import { InlineLoader } from './PageLoader';
-import { ToastContainer, useToast } from './Toast';
+import { ToastContainer } from './Toast';
+import { useToast } from '../utils/toast';
 
 const AdminProfile = ({ darkMode, adminUser }) => {
   const { toasts, toast, remove } = useToast();

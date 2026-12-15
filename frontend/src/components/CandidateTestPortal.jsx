@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { candidatePortalAPI } from '../utils/api';
 import ProfileImageCaptureModal from './ProfileImageCaptureModal';
+import { toast } from '../utils/toast';
 
 
 // ─── Timer component ──────────────────────────────────────────────────────────
@@ -622,7 +623,7 @@ const CandidateTestPortal = () => {
       setShowProfileImageCapture(false);
     } catch (error) {
       console.error('Failed to upload profile image:', error);
-      alert(error.message || 'Failed to upload profile image. Please try again.');
+      toast.error(error.message || 'Failed to upload profile image. Please try again.');
     }
     setLoading(false);
   };

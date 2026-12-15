@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { jdAPI, searchAPI, resumeAPI, handleAPIError } from '../utils/api';
+import { jdAPI, searchAPI, resumeAPI, candidatesAPI, handleAPIError } from '../utils/api';
+import { TailorBar } from './ai/ResumeAi';
+import { buildResume } from './ai/resumeModel';
 import {
   HiStar, HiPaintBrush, HiBuildingOffice2, HiDocumentText,
   HiMagnifyingGlass, HiCheckCircle, HiArrowDownTray, HiEnvelope,
   HiXMark, HiChevronDown, HiSparkles, HiUserGroup, HiExclamationTriangle
 } from 'react-icons/hi2';
 import html2pdf from 'html2pdf.js';
+import { toast } from '../utils/toast';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const cleanTitle = (text = '') =>
@@ -30,89 +33,106 @@ const TEMPLATES = [
 ];
 
 // ─── Resume Preview HTML ──────────────────────────────────────────────────────
-const ResumePreview = ({ candidate, templateId, options, previewRef }) => {
+const ResumePreview = ({ resume, templateId, options, previewRef }) => {
   const tpl = TEMPLATES.find(t => t.id === templateId) || TEMPLATES[0];
-  const d = candidate.fullData || candidate;
-  const allSkills = d.skills
-    ? Object.values(d.skills).flat().filter(Boolean)
-    : [];
-
+  const heading = `text-base font-bold ${tpl.accent} mb-2 border-b-2 ${tpl.border} pb-1`;
   return (
-    <div className="bg-white text-black p-8 font-sans text-sm" ref={previewRef}>
+    <div className="bg-white text-black p-8 font-sans text-sm" ref={previewRef} data-testid="resume-preview">
       <div className={`${tpl.headerBg} text-white p-6 rounded-lg mb-6`}>
-        <h1 className="text-3xl font-bold mb-1">{candidate.name}</h1>
-        <p className="opacity-90 text-base">{candidate.title || d.title || ''}</p>
+        <h1 className="text-3xl font-bold mb-1">{resume.name}</h1>
+        <p className="opacity-90 text-base">{resume.title}</p>
         <div className="flex flex-wrap gap-4 mt-3 text-xs opacity-80">
-          {candidate.email && <span>{candidate.email}</span>}
-          {d.phone && <span>{d.phone}</span>}
-          {d.location && <span>{d.location}</span>}
+          {resume.email && <span>{resume.email}</span>}
+          {resume.phone && <span>{resume.phone}</span>}
+          {resume.location && <span>{resume.location}</span>}
         </div>
       </div>
-
-      {candidate.summary && (
+      {resume.summary && (
         <div className="mb-5">
-          <h2 className={`text-base font-bold ${tpl.accent} mb-2 border-b-2 ${tpl.border} pb-1`}>Professional Summary</h2>
-          <p className="text-gray-700 leading-relaxed">{candidate.summary}</p>
+          <h2 className={heading}>Professional Summary</h2>
+          <p className="text-gray-700 leading-relaxed">{resume.summary}</p>
         </div>
       )}
-
-      {d.experience?.length > 0 && (
+      {resume.experience.length > 0 && (
         <div className="mb-5">
-          <h2 className={`text-base font-bold ${tpl.accent} mb-2 border-b-2 ${tpl.border} pb-1`}>Experience</h2>
-          {d.experience.map((exp, i) => (
+          <h2 className={heading}>Experience</h2>
+          {resume.experience.map((exp, i) => (
             <div key={i} className="mb-3">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <div>
-                  <p className="font-bold text-gray-800">{exp.jobTitle || 'Position'}</p>
-                  <p className={`${tpl.accent} font-semibold text-xs`}>{exp.companyName || 'Company'}</p>
+                  <p className="font-bold text-gray-800">{exp.position || 'Position'}</p>
+                  <p className={`${tpl.accent} font-semibold text-xs`}>{exp.company}</p>
                 </div>
-                <span className="text-gray-500 text-xs">{exp.startDate} {exp.endDate ? `– ${exp.endDate}` : '– Present'}</span>
+                <span className="text-gray-500 text-xs whitespace-nowrap">{exp.duration}</span>
               </div>
-              {exp.description && <p className="text-gray-600 text-xs mt-1">{exp.description}</p>}
+              {exp.bullets.length > 0 && (
+                <ul className="list-disc pl-5 mt-1 space-y-0.5 text-gray-600 text-xs">
+                  {exp.bullets.map((b, j) => <li key={j}>{b}</li>)}
+                </ul>
+              )}
             </div>
           ))}
         </div>
       )}
-
-      {d.education?.length > 0 && (
+      {resume.projects.length > 0 && (
         <div className="mb-5">
-          <h2 className={`text-base font-bold ${tpl.accent} mb-2 border-b-2 ${tpl.border} pb-1`}>Education</h2>
-          {d.education.map((edu, i) => (
+          <h2 className={heading}>Projects</h2>
+          {resume.projects.map((p, i) => (
+            <div key={i} className="mb-2">
+              <p className="font-bold text-gray-800">{p.title}{p.tech.length > 0 && <span className="font-normal text-gray-500 text-xs"> ({p.tech.join(', ')})</span>}</p>
+              {p.details.length > 0 && (
+                <ul className="list-disc pl-5 mt-0.5 space-y-0.5 text-gray-600 text-xs">
+                  {p.details.map((d, j) => <li key={j}>{d}</li>)}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {resume.education.length > 0 && (
+        <div className="mb-5">
+          <h2 className={heading}>Education</h2>
+          {resume.education.map((edu, i) => (
             <div key={i} className="mb-2">
               <p className="font-bold text-gray-800">{edu.degree || 'Degree'}</p>
               <p className={`${tpl.accent} text-xs`}>{edu.institution}</p>
-              {edu.graduationYear && <p className="text-gray-500 text-xs">{edu.graduationYear}</p>}
+              {(edu.year || edu.score) && <p className="text-gray-500 text-xs">{[edu.year, edu.score].filter(Boolean).join(' · ')}</p>}
             </div>
           ))}
         </div>
       )}
-
-      {allSkills.length > 0 && (
+      {resume.skills.length > 0 && (
         <div className="mb-5">
-          <h2 className={`text-base font-bold ${tpl.accent} mb-2 border-b-2 ${tpl.border} pb-1`}>Skills</h2>
+          <h2 className={heading}>Skills</h2>
           <div className="flex flex-wrap gap-1.5">
-            {allSkills.map((s, i) => (
-              <span key={i} className={`px-2 py-0.5 rounded-full text-xs text-white ${tpl.headerBg}`}>{s}</span>
+            {resume.skills.map((sk, i) => (
+              <span key={i} className={`px-2 py-0.5 rounded-full text-xs text-white ${tpl.headerBg}`}>{sk}</span>
             ))}
           </div>
         </div>
       )}
-
+      {resume.certifications.length > 0 && (
+        <div className="mb-5">
+          <h2 className={heading}>Certifications</h2>
+          <ul className="list-disc pl-5 text-gray-600 text-xs space-y-0.5">
+            {resume.certifications.map((c, i) => <li key={i}>{c}</li>)}
+          </ul>
+        </div>
+      )}
       {options.includeCoverLetter && (
         <div className="mt-6 pt-4 border-t-2 border-gray-200">
           <h2 className={`text-base font-bold ${tpl.accent} mb-2`}>Cover Letter</h2>
           <p className="text-gray-700 leading-relaxed text-xs">
             Dear Hiring Manager,<br /><br />
-            I am writing to express my strong interest in this position. With my background in {candidate.title || 'the relevant field'} and proven track record, I am confident in my ability to contribute to your team.<br /><br />
+            I am writing to express my strong interest in this position. With my background in {resume.title || 'the relevant field'} and proven track record, I am confident in my ability to contribute to your team.<br /><br />
             Thank you for considering my application.<br /><br />
-            Best regards,<br />{candidate.name}
+            Best regards,<br />{resume.name}
           </p>
         </div>
       )}
     </div>
   );
 };
-
 // ─── Main Component ───────────────────────────────────────────────────────────
 const ResumeCustomizer = ({ darkMode }) => {
   // JD state
@@ -134,10 +154,12 @@ const ResumeCustomizer = ({ darkMode }) => {
   // Preview / generate
   const [previewCandidate, setPreviewCandidate] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
-  const [generating, setGenerating] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [error, setError] = useState(null);
   const [uploadedTemplate, setUploadedTemplate] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [tailored, setTailored] = useState(null);
+  const [showTailored, setShowTailored] = useState(false);
   const previewRef = useRef(null);
 
   // ── Fetch JDs on mount ──
@@ -159,8 +181,10 @@ const ResumeCustomizer = ({ darkMode }) => {
 
     setCandidatesLoading(true);
     try {
-      const jdContent = jd.optimizedJd || jd.originalContent || '';
-      const result = await searchAPI.byJDText(jdContent);
+      // a saved JD is matched on its stored skills; the text search is only a fallback
+      const result = jd.id
+        ? await searchAPI.byJDId(jd.id)
+        : await searchAPI.byJDText(jd.optimizedJd || jd.originalContent || '');
       const list = Array.isArray(result) ? result : (result?.candidates || result?.data || []);
       const mapped = list.map((c, idx) => ({
         id: c.id ?? c.candidateId ?? c.userId ?? `idx-${idx}`,
@@ -204,7 +228,15 @@ const ResumeCustomizer = ({ darkMode }) => {
   // ── Generate preview ──
   const handleGenerate = (candidate) => {
     setPreviewCandidate(candidate);
+    setProfile(null);
+    setTailored(null);
+    setShowTailored(false);
+    setError(null);
     setShowPreview(true);
+    // the match list only has a summary row; the resume itself is built from the full saved profile
+    candidatesAPI.getProfile(candidate.id)
+      .then(setProfile)
+      .catch((err) => setError(handleAPIError(err)));
   };
 
   // ── Download PDF ──
@@ -232,7 +264,7 @@ const ResumeCustomizer = ({ darkMode }) => {
         ...options,
       });
       if (res?.success) {
-        alert(`Resume sent to ${previewCandidate.email}`);
+        toast.success(`Resume sent to ${previewCandidate.email}`);
         setShowPreview(false);
       } else {
         setError(res?.error || 'Failed to send email');
@@ -422,8 +454,8 @@ const ResumeCustomizer = ({ darkMode }) => {
           <div className={card}>
             <p className={label}>STEP 3 — UPLOAD TEMPLATE</p>
 
-            {/* Template grid — commented out for now */}
-            {/* <div className="grid grid-cols-2 gap-2">
+            {/* Template grid */}
+            <div className="grid grid-cols-2 gap-2 mb-4">
               {TEMPLATES.map(t => (
                 <div
                   key={t.id}
@@ -444,7 +476,7 @@ const ResumeCustomizer = ({ darkMode }) => {
                   )}
                 </div>
               ))}
-            </div> */}
+            </div>
 
             {/* Upload Template */}
             <label
@@ -566,11 +598,30 @@ const ResumeCustomizer = ({ darkMode }) => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4">
-              <ResumePreview candidate={previewCandidate} templateId={selectedTemplate} options={options} previewRef={previewRef} />
+              <TailorBar
+                candidateId={previewCandidate.id}
+                jdId={selectedJD?.id}
+                tailored={tailored}
+                onTailored={setTailored}
+                showTailored={showTailored}
+                onShowTailored={setShowTailored}
+                darkMode={darkMode}
+              />
+              {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
+              {profile ? (
+                <ResumePreview
+                  resume={buildResume(previewCandidate, profile, showTailored ? tailored : null)}
+                  templateId={selectedTemplate}
+                  options={options}
+                  previewRef={previewRef}
+                />
+              ) : (
+                !error && <p className={`text-sm text-center py-10 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>Loading resume...</p>
+              )}
             </div>
 
             <div className={`flex gap-3 px-5 py-4 border-t flex-shrink-0 ${darkMode ? 'border-slate-700' : 'border-slate-200'}`}>
-              <button onClick={handleDownload} className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors cursor-pointer">
+              <button onClick={handleDownload} disabled={!profile} className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors cursor-pointer">
                 <HiArrowDownTray className="w-4 h-4" />Download PDF
               </button>
               <button onClick={handleSendEmail} disabled={sendingEmail} className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${sendingEmail ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'}`}>

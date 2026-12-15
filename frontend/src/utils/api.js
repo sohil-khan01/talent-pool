@@ -596,6 +596,21 @@ export const testAPI = {
   getResult: (interviewId) => apiCall(`/test/result/${interviewId}`),
 };
 
+// ─── AI features (Talent Radar, JD Matcher, Resume Customizer, Messaging, Pipeline) ──
+// `jd` is { jdId } for a saved job description or { jdText } for pasted text.
+const post = (path, body) => apiCall(path, { method: 'POST', body: JSON.stringify(body) });
+export const aiAPI = {
+  status: () => apiCall('/ai/status'),
+  search: (query, limit = 20) => post('/ai/search', { query, limit }),
+  explainMatch: (candidateId, jd) => post('/ai/explain-match', { candidateId, ...jd }),
+  compare: (candidateIds, jd) => post('/ai/compare', { candidateIds, ...jd }),
+  jdAnalysis: (jd) => post('/ai/jd-analysis', jd),
+  tailorResume: (candidateId, jd) => post('/ai/tailor-resume', { candidateId, ...jd }),
+  draftEmail: ({ instruction, tone, jobTitle }) => post('/ai/draft-email', { instruction, tone, jobTitle }),
+  pipelineHealth: (jobId) => apiCall(`/ai/pipeline-health/${jobId}`),
+  pipelineInsight: (jobId, candidateId) => post('/ai/pipeline-insight', { jobId, candidateId }),
+};
+
 // ─── Candidate test portal (no admin login) ──────────────────────────────────
 // A candidate opening the emailed link has no admin token. They sign in with their email and get a
 // short-lived portal token, kept in sessionStorage and never mixed up with the admin session.

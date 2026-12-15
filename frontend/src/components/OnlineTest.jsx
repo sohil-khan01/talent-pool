@@ -8,7 +8,8 @@ import {
   testCategoryAPI, questionsAPI, questionOptionsAPI,
   interviewScheduleAPI, testResultsAPI, candidatesAPI, membersAPI
 } from '../utils/api';
-import { ToastContainer, useToast } from './Toast';
+import { ToastContainer } from './Toast';
+import { useToast } from '../utils/toast';
 import SearchableSelect from './SearchableSelect';
 import ImageZoomModal from './ImageZoomModal';
 import { InlineLoader } from './PageLoader';

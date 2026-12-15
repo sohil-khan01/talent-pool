@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
-import { candidatesAPI, messagingAPI, handleAPIError } from '../utils/api';
+import { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
+import { candidatesAPI, messagingAPI, aiAPI, handleAPIError } from '../utils/api';
 import { 
   HiEnvelope, 
   HiBriefcase, 
@@ -15,19 +16,28 @@ import {
   HiXMark,
 } from 'react-icons/hi2';
 import { InlineLoader } from './PageLoader';
-import { useToast, ToastContainer } from './Toast';
+import { ToastContainer } from './Toast';
+import { useToast } from '../utils/toast';
+import { EmailDrafter, EmailPreview } from './ai/MessagingAi';
 
 const MessagingCenter = ({ darkMode }) => {
   const { toasts, toast, remove } = useToast();
-  const [selectedCandidates, setSelectedCandidates] = useState([]);
+  const location = useLocation();
+  const [selectedCandidates, setSelectedCandidates] = useState(() => (Array.isArray(location.state?.candidateIds) ? location.state.candidateIds : []));
   const [message, setMessage] = useState('');
   const [subject, setSubject] = useState('');
+  // The body is written for you from the subject, until you type in the body yourself
+  const [bodyAuto, setBodyAuto] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const messageRef = useRef('');
+  const bodyAutoRef = useRef(false);
+  const draftSeq = useRef(0);
   const [sending, setSending] = useState(false);
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [, setSuccessMessage] = useState('');
 
   const [messageTemplates, setMessageTemplates] = useState([]);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
@@ -36,6 +46,26 @@ const MessagingCenter = ({ darkMode }) => {
   const [templateForm, setTemplateForm] = useState({ name: '', subject: '', body: '' });
   const [savingTemplate, setSavingTemplate] = useState(false);
 
+  useEffect(() => { messageRef.current = message; bodyAutoRef.current = bodyAuto; }, [message, bodyAuto]);
+  useEffect(() => {
+    const wanted = subject.trim();
+    if (wanted.length < 4) return undefined;
+    if (messageRef.current.trim() && !bodyAutoRef.current) return undefined;   // never overwrite text the user wrote or a template
+    const seq = ++draftSeq.current;
+    const timer = setTimeout(async () => {
+      setDrafting(true);
+      try {
+        const draft = await aiAPI.draftEmail({ instruction: wanted, tone: 'friendly' });
+        const stale = seq !== draftSeq.current || (messageRef.current.trim() && !bodyAutoRef.current);
+        if (!stale && draft?.body) { setMessage(draft.body); setBodyAuto(true); }
+      } catch (err) {
+        console.warn('Could not draft the email from the subject:', err?.message);
+      } finally {
+        if (seq === draftSeq.current) setDrafting(false);
+      }
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [subject]);
   const loadTemplates = async () => {
     try {
       setLoadingTemplates(true);
@@ -62,7 +92,9 @@ const MessagingCenter = ({ darkMode }) => {
         // Extract skills from nested skills object
         const mapped = data.map((c) => {
           let skillsList = [];
-          if (c.skills) {
+          if (Array.isArray(c.skills)) {
+            skillsList = c.skills.filter(Boolean);
+          } else if (c.skills) {
             const s = c.skills;
             skillsList = [
               ...(Array.isArray(s.front_end) ? s.front_end : []),
@@ -373,7 +405,7 @@ const MessagingCenter = ({ darkMode }) => {
                                        template.iconName === 'HiSparkles' ? HiSparkles : HiEnvelope;
                   return (
                     <div key={template.id} className={`relative group p-4 border-2 rounded-lg cursor-pointer transition-all hover:shadow-md ${darkMode ? 'border-slate-600 hover:border-slate-500 bg-slate-700' : 'border-slate-200 hover:border-blue-300 bg-white'}`}
-                      onClick={() => { setSubject(template.subject); setMessage(template.body); }}>
+                      onClick={() => { setBodyAuto(false); setMessage(template.body); setSubject(template.subject); }}>
                       {/* Edit/Delete buttons */}
                       <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button onClick={e => { e.stopPropagation(); openEditTemplate(template); }}
@@ -399,6 +431,10 @@ const MessagingCenter = ({ darkMode }) => {
             )}
           </div>
 
+          <EmailDrafter
+            darkMode={darkMode}
+            onApply={({ subject: s, body }) => { if (body !== undefined) { setBodyAuto(false); setMessage(body); } if (s !== undefined) setSubject(s); }}
+          />
           {/* Success/Error handled by toast */}
 
           <div className="mb-4">
@@ -423,7 +459,7 @@ const MessagingCenter = ({ darkMode }) => {
             </label>
             <textarea
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => { setBodyAuto(false); setMessage(e.target.value); }}
               placeholder="Type your message here..."
               className={`w-full h-64 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none ${darkMode
                   ? 'bg-slate-700 border-slate-600 text-white placeholder-slate-400'
@@ -431,8 +467,16 @@ const MessagingCenter = ({ darkMode }) => {
                 }`}
             />
             <p className={`text-xs mt-1 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-              {message.length} characters
+              {message.length} characters. Use {'{{name}}'} to put each candidate's name.
+              {drafting && <span className="ml-2 text-violet-500" data-testid="auto-drafting">Writing the email from your subject...</span>}
+              {!drafting && bodyAuto && <span className="ml-2 text-violet-500" data-testid="auto-drafted">Drafted from your subject. Edit it freely.</span>}
             </p>
+            <EmailPreview
+              subject={subject}
+              body={message}
+              name={candidates.find((c) => c.id === selectedCandidates[0])?.name}
+              darkMode={darkMode}
+            />
           </div>
 
           <div className="flex gap-3">

@@ -1,9 +1,9 @@
-import express from 'express';
+import express, { Router } from 'express';
 import multer from 'multer';
 import * as jdController from '../controllers/jdController.js';
 import { authenticateToken } from '../middleware/auth.js';
 
-const router = express.Router();
+const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 router.use(authenticateToken);

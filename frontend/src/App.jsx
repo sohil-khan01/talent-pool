@@ -8,6 +8,7 @@ import Sidebar from './components/Sidebar';
 import Login from './components/Login';
 import HomePage from './components/HomePage';
 import LogoutListener from './components/LogoutListener';
+import GlobalToaster from './components/GlobalToaster';
 import FresherRegistration from './components/FresherRegistration';
 import CandidateTestPortal from './components/CandidateTestPortal';
 
@@ -169,6 +170,7 @@ function App() {
 
   return (
     <Router>
+      <GlobalToaster />
       <AppRoutes
         isAuthenticated={isAuthenticated}
         darkMode={darkMode}

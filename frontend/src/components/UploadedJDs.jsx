@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { jdAPI, searchAPI, handleAPIError } from '../utils/api';
 import { HiDocumentText, HiMagnifyingGlass, HiTrash, HiEye, HiCalendar, HiCheckCircle, HiEnvelope, HiPhone, HiBriefcase, HiArrowLeft, HiArrowRight, HiXMark } from 'react-icons/hi2';
 import { PageLoader } from './PageLoader';
+import { toast } from '../utils/toast';
 
 const UploadedJDs = ({ darkMode }) => {
   const navigate = useNavigate();
@@ -129,10 +130,10 @@ const UploadedJDs = ({ darkMode }) => {
       // Call actual delete API
       await jdAPI.delete(id);
       setJds(jds.filter(jd => jd.id !== id));
-      alert('JD deleted successfully!');
+      toast.success('JD deleted successfully!');
     } catch (err) {
       console.error('Failed to delete JD:', err);
-      alert(`Failed to delete JD: ${handleAPIError(err)}`);
+      toast.error(`Failed to delete JD: ${handleAPIError(err)}`);
     }
   };
 

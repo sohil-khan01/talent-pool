@@ -13,12 +13,13 @@ import emailTemplateRoutes from './routes/emailTemplateRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import testRoutes from './routes/testRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
 
 const app = express();
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
-const allowedOrigins = (process.env.FRONTEND_URLS || 'http://localhost:3000,http://localhost:5173,http://localhost:5174').split(',');
+const allowedOrigins = (process.env.FRONTEND_URLS || 'http://localhost:3000,http://localhost:5173,http://localhost:5174,https://tpms.8bit.co.in').split(',');
 app.use(cors({
   origin: (origin, cb) => (!origin || allowedOrigins.includes(origin.trim()) ? cb(null, true) : cb(Object.assign(new Error('CORS blocked'), { status: 403 }))),
   credentials: true,
@@ -43,6 +44,7 @@ app.use('/api/email-templates', emailTemplateRoutes);
 app.use('/api/settings', settingsRoutes);
 // Public (no admin login) endpoints must be mounted before testRoutes, which requires an admin token for everything under /api
 app.use('/api/public', publicRoutes);
+app.use('/api/ai', aiRoutes);
 app.use('/api', testRoutes);
 
 app.get('/health', (req, res) => res.json({ status: 'OK', timestamp: new Date().toISOString() }));

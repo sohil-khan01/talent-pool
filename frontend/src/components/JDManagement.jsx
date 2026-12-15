@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { jdAPI, handleAPIError } from '../utils/api';
+import { toast } from '../utils/toast';
 
 const JDManagement = ({ darkMode }) => {
   const [jds, setJds] = useState([]);
@@ -49,7 +50,7 @@ const JDManagement = ({ darkMode }) => {
 
   const handleCreate = async () => {
     if (!newJD.message && !newJD.file) {
-      alert('Please provide JD text or upload a file');
+      toast.warning('Please provide JD text or upload a file');
       return;
     }
 
@@ -59,10 +60,10 @@ const JDManagement = ({ darkMode }) => {
       setShowCreateModal(false);
       setNewJD({ message: '', file: null });
       fetchJDs(0, debouncedSearch); setPage(0);
-      alert('JD created and optimized successfully!');
+      toast.success('JD created and optimized successfully!');
     } catch (err) {
       console.error('Failed to create JD:', err);
-      alert(handleAPIError(err));
+      toast.error(handleAPIError(err));
     } finally {
       setProcessing(false);
     }
@@ -70,7 +71,7 @@ const JDManagement = ({ darkMode }) => {
 
   const handleEdit = async () => {
     if (!editContent.trim()) {
-      alert('Content cannot be empty');
+      toast.warning('Content cannot be empty');
       return;
     }
 
@@ -81,10 +82,10 @@ const JDManagement = ({ darkMode }) => {
       setSelectedJD(null);
       setEditContent('');
       fetchJDs(page, debouncedSearch);
-      alert('JD updated successfully!');
+      toast.success('JD updated successfully!');
     } catch (err) {
       console.error('Failed to update JD:', err);
-      alert(handleAPIError(err));
+      toast.error(handleAPIError(err));
     } finally {
       setProcessing(false);
     }
@@ -98,10 +99,10 @@ const JDManagement = ({ darkMode }) => {
     try {
       await jdAPI.delete(id);
       fetchJDs(0, debouncedSearch); setPage(0);
-      alert('JD deleted successfully!');
+      toast.success('JD deleted successfully!');
     } catch (err) {
       console.error('Failed to delete JD:', err);
-      alert(handleAPIError(err));
+      toast.error(handleAPIError(err));
     }
   };
 

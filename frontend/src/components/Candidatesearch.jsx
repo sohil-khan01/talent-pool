@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
-import { searchAPI, candidatesAPI, jdAPI, handleAPIError } from "../utils/api";
+import { useNavigate } from "react-router-dom";
+import { searchAPI, candidatesAPI, jdAPI, aiAPI, handleAPIError } from "../utils/api";
+import { InsightPanel, CompareModal } from "./ai/RadarAi";
+import { AiNotice, AiButton, Chip, SourceBadge } from "./ai/AiKit";
 import { InlineLoader, ButtonLoader } from './PageLoader';
 import { 
   HiMagnifyingGlass, 
@@ -12,7 +15,8 @@ import {
   HiBriefcase,
   HiAcademicCap,
   HiChevronDown,
-  HiChevronUp
+  HiChevronUp,
+  HiSparkles
 } from 'react-icons/hi2';
 
 // Score Ring Component
@@ -106,8 +110,9 @@ function SkillTag({ skill, type, darkMode }) {
 }
 
 // Candidate Card Component
-function CandidateCard({ candidate, index, darkMode }) {
+function CandidateCard({ candidate, index, darkMode, jdRef, selected, onToggleSelect, onView, onMessage }) {
   const [expanded, setExpanded] = useState(false);
+  const [showInsight, setShowInsight] = useState(false);
 
   const getExperienceColor = (match) => {
     switch (match) {
@@ -205,6 +210,12 @@ function CandidateCard({ candidate, index, darkMode }) {
               </p>
             )}
 
+            {candidate.reason && (
+              <p className={`text-xs sm:text-sm mb-3 flex items-start gap-1.5 ${darkMode ? 'text-violet-300' : 'text-violet-700'}`}>
+                <HiSparkles className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{candidate.reason}</span>
+              </p>
+            )}
             {/* Quick Skills Preview */}
             {candidate.matchedSkills && candidate.matchedSkills.length > 0 && (
               <div className="mb-3 sm:mb-4">
@@ -223,6 +234,23 @@ function CandidateCard({ candidate, index, darkMode }) {
           </div>
         </div>
 
+        {jdRef && candidate.candidateId && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <AiButton size="sm" variant="secondary" darkMode={darkMode} onClick={() => setShowInsight((v) => !v)}>
+              <HiSparkles className="w-3.5 h-3.5 text-violet-500" />
+              {showInsight ? 'Hide AI insight' : 'AI insight'}
+            </AiButton>
+            {onToggleSelect && (
+              <label className={`inline-flex items-center gap-2 text-xs sm:text-sm cursor-pointer select-none ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                <input type="checkbox" checked={!!selected} onChange={() => onToggleSelect(candidate.candidateId)} className="w-4 h-4 accent-violet-600 cursor-pointer" />
+                Compare
+              </label>
+            )}
+          </div>
+        )}
+        {showInsight && jdRef && candidate.candidateId && (
+          <InsightPanel candidateId={candidate.candidateId} jd={jdRef} darkMode={darkMode} />
+        )}
         {/* Expanded Content */}
         {expanded && (
           <div className={`mt-4 sm:mt-6 pt-4 sm:pt-6 border-t ${darkMode ? 'border-slate-700' : 'border-slate-200'} animate-in slide-in-from-top-2 duration-300`}>
@@ -260,10 +288,10 @@ function CandidateCard({ candidate, index, darkMode }) {
 
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-              <button className="flex-1 px-3 sm:px-4 py-2 sm:py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 active:bg-blue-800 transition-colors font-medium cursor-pointer text-sm sm:text-base">
+              <button onClick={() => onView?.(candidate)} className="flex-1 px-3 sm:px-4 py-2 sm:py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 active:bg-blue-800 transition-colors font-medium cursor-pointer text-sm sm:text-base">
                 View Profile
               </button>
-              <button className="flex-1 px-3 sm:px-4 py-2 sm:py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 active:bg-green-800 transition-colors font-medium cursor-pointer text-sm sm:text-base">
+              <button onClick={() => onMessage?.(candidate)} className="flex-1 px-3 sm:px-4 py-2 sm:py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 active:bg-green-800 transition-colors font-medium cursor-pointer text-sm sm:text-base">
                 Send Message
               </button>
             </div>
@@ -295,7 +323,13 @@ function TabButton({ label, icon, active, onClick, darkMode }) {
 
 // Main Component
 export default function CandidateSearch({ darkMode }) {
-  const [activeTab, setActiveTab] = useState("text");
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("ai");
+  const [aiQuery, setAiQuery] = useState("");
+  const [aiMeta, setAiMeta] = useState(null);
+  const [searchedJd, setSearchedJd] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [jdText, setJdText] = useState("");
   const [minScore, setMinScore] = useState(50);
   const [expMatch, setExpMatch] = useState("all");
@@ -429,15 +463,24 @@ export default function CandidateSearch({ darkMode }) {
     setError(null);
     setResults(null);
     setSingleResult(null);
+    setAiMeta(null);
+    setSelectedIds([]);
 
     try {
-      if (activeTab === "text") {
+      if (activeTab === "ai") {
+        const data = await aiAPI.search(aiQuery.trim());
+        setResults(data.candidates || []);
+        setAiMeta({ interpreted: data.interpreted, parsedBy: data.parsedBy, aiNote: data.aiNote, hint: data.hint });
+        const i = data.interpreted || {};
+        setSearchedJd({ jdText: `Looking for: ${data.query}. Required skills: ${(i.skills || []).join(', ') || 'not specified'}.${i.minYears ? ` At least ${i.minYears} years of experience.` : ''}${i.location ? ` Location: ${i.location}.` : ''}` });
+      } else if (activeTab === "text") {
         // Use selected JD or manual text
         const jdToUse = selectedJdId ? 
           allJDs.find(jd => String(jd.id) === String(selectedJdId))?.content || jdText :
           jdText;
         const data = await searchAPI.byJDText(jdToUse);
         setResults(data.candidates || data);
+        setSearchedJd(selectedJdId ? { jdId: selectedJdId } : { jdText });
       } else if (activeTab === "filtered") {
         // Use selected JD or manual text
         const jdToUse = selectedJdId ? 
@@ -450,6 +493,7 @@ export default function CandidateSearch({ darkMode }) {
           topN,
         });
         setResults(data.candidates || data);
+        setSearchedJd(selectedJdId ? { jdId: selectedJdId } : { jdText });
       } else if (activeTab === "score") {
         // Use selected candidate ID or manual ID
         const candidateIdToUse = candidateId || 
@@ -471,6 +515,7 @@ export default function CandidateSearch({ darkMode }) {
         
         const data = await searchAPI.scoreCandidate(candidateIdToUse, jdToUse);
         setSingleResult(data);
+        setSearchedJd(selectedJdId ? { jdId: selectedJdId } : { jdText: scoreJd });
       }
     } catch (e) {
       setError(handleAPIError(e));
@@ -479,9 +524,14 @@ export default function CandidateSearch({ darkMode }) {
     }
   };
 
-  const canSearch = activeTab === "score" 
+  const canSearch = activeTab === "ai"
+    ? aiQuery.trim().length >= 3
+    : activeTab === "score" 
     ? (candidateId || candidateName) && (scoreJd.trim() || selectedJdId)
     : (jdText.trim().length > 10 || selectedJdId);
+  const toggleSelect = (id) => setSelectedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= 3 ? cur : [...cur, id]));
+  const viewCandidate = (c) => navigate(`/candidate/${c.candidateId || c.id}`);
+  const messageCandidate = (c) => navigate('/messaging', { state: { candidateIds: [c.candidateId || c.id] } });
 
   const totalResults = results?.length || 0;
 
@@ -541,6 +591,13 @@ export default function CandidateSearch({ darkMode }) {
         {/* Tab Navigation */}
         <div className="flex flex-wrap gap-2 sm:gap-3 mb-8">
           <TabButton
+            label="AI Search"
+            icon={<HiSparkles className="w-4 h-4" />}
+            active={activeTab === "ai"}
+            onClick={() => setActiveTab("ai")}
+            darkMode={darkMode}
+          />
+          <TabButton
             label="JD Search"
             icon={<HiMagnifyingGlass className="w-4 h-4" />}
             active={activeTab === "text"}
@@ -565,6 +622,31 @@ export default function CandidateSearch({ darkMode }) {
 
         {/* Search Forms */}
         <div className={`${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-xl border shadow-sm p-4 sm:p-6 mb-8`}>
+          {activeTab === "ai" && (
+            <div>
+              <label htmlFor="ai-query" className={`flex items-center gap-2 text-sm font-semibold mb-2 ${darkMode ? 'text-slate-200' : 'text-slate-700'}`}>
+                <HiSparkles className="w-4 h-4 text-violet-500" />
+                Describe the candidate you need
+              </label>
+              <textarea
+                id="ai-query"
+                value={aiQuery}
+                onChange={(e) => setAiQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && canSearch && !loading) { e.preventDefault(); handleSearch(); } }}
+                rows={3}
+                maxLength={400}
+                placeholder="e.g. React developer with 3 years experience in Jaipur"
+                className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 resize-none text-sm sm:text-base ${darkMode ? 'bg-slate-700 border-slate-600 text-white placeholder-slate-400' : 'border-slate-300 text-slate-900 placeholder-slate-400'}`}
+              />
+              <div className="flex flex-wrap gap-2 mt-3">
+                {['Java Spring Boot developer, 2+ years', 'MERN stack fresher', 'Python data analyst with SQL', 'DevOps engineer with Docker and AWS'].map((ex) => (
+                  <button key={ex} type="button" onClick={() => setAiQuery(ex)} className={`px-3 py-1 rounded-full text-xs border cursor-pointer transition-colors ${darkMode ? 'border-slate-600 text-slate-300 hover:bg-slate-700' : 'border-slate-200 text-slate-600 hover:bg-violet-50 hover:border-violet-200'}`}>
+                    {ex}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {(activeTab === "text" || activeTab === "filtered") && (
             <div>
               {/* JD Selection Dropdown */}
@@ -804,7 +886,9 @@ export default function CandidateSearch({ darkMode }) {
             disabled={!canSearch || loading}
             className={`mt-6 w-full py-3 sm:py-4 rounded-lg font-medium transition-colors cursor-pointer text-sm sm:text-base ${
               canSearch && !loading
-                ? 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800'
+                ? (activeTab === "ai"
+                    ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-md hover:shadow-lg hover:from-violet-700 hover:to-blue-700'
+                    : 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800')
                 : 'bg-slate-300 text-slate-500 cursor-not-allowed'
             }`}
           >
@@ -812,8 +896,8 @@ export default function CandidateSearch({ darkMode }) {
               <ButtonLoader text={`Searching...`} />
             ) : (
               <span className="flex items-center justify-center gap-2">
-                <HiMagnifyingGlass className="w-4 h-4" />
-                {`Search ${activeTab === "score" ? "Candidate" : "Candidates"}`}
+                {activeTab === "ai" ? <HiSparkles className="w-4 h-4" /> : <HiMagnifyingGlass className="w-4 h-4" />}
+                {activeTab === "ai" ? 'Find with AI' : `Search ${activeTab === "score" ? "Candidate" : "Candidates"}`}
               </span>
             )}
           </button>
@@ -862,14 +946,47 @@ export default function CandidateSearch({ darkMode }) {
               )}
             </div>
 
+            {aiMeta && (
+              <div className="mb-4 space-y-3" data-testid="ai-interpreted">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`text-xs font-semibold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>Understood as</span>
+                  {(aiMeta.interpreted?.skills || []).map((s) => <Chip key={s} tone="violet" darkMode={darkMode}>{s}</Chip>)}
+                  {aiMeta.interpreted?.minYears ? <Chip tone="blue" darkMode={darkMode}>{aiMeta.interpreted.minYears}+ years</Chip> : null}
+                  {aiMeta.interpreted?.location ? <Chip tone="amber" darkMode={darkMode}>{aiMeta.interpreted.location}</Chip> : null}
+                  {(aiMeta.interpreted?.titleKeywords || []).map((s) => <Chip key={s} tone="slate" darkMode={darkMode}>{s}</Chip>)}
+                  <SourceBadge parsedBy={aiMeta.parsedBy} darkMode={darkMode} />
+                </div>
+                <AiNotice note={aiMeta.aiNote} darkMode={darkMode} />
+                {aiMeta.hint && <p className={`text-sm ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{aiMeta.hint}</p>}
+              </div>
+            )}
             <div className="space-y-3 sm:space-y-4">
               {singleResult && (
-                <CandidateCard candidate={singleResult} index={0} darkMode={darkMode} />
+                <CandidateCard candidate={singleResult} index={0} darkMode={darkMode} jdRef={searchedJd} onView={viewCandidate} onMessage={messageCandidate} />
               )}
               {results && results.map((candidate, index) => (
-                <CandidateCard key={candidate.candidateId || index} candidate={candidate} index={index} darkMode={darkMode} />
+                <CandidateCard
+                  key={candidate.candidateId || index}
+                  candidate={candidate}
+                  index={index}
+                  darkMode={darkMode}
+                  jdRef={searchedJd}
+                  selected={selectedIds.includes(candidate.candidateId)}
+                  onToggleSelect={results.length > 1 ? toggleSelect : undefined}
+                  onView={viewCandidate}
+                  onMessage={messageCandidate}
+                />
               ))}
             </div>
+            {selectedIds.length >= 2 && (
+              <div className="sticky bottom-4 mt-6 flex justify-center z-20">
+                <div className={`flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border ${darkMode ? 'bg-slate-800 border-violet-700' : 'bg-white border-violet-200'}`}>
+                  <span className={`text-sm font-medium ${darkMode ? 'text-slate-200' : 'text-slate-700'}`}>{selectedIds.length} selected</span>
+                  <AiButton size="sm" onClick={() => setCompareOpen(true)}>Compare with AI</AiButton>
+                  <button onClick={() => setSelectedIds([])} className={`text-xs underline cursor-pointer ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>Clear</button>
+                </div>
+              </div>
+            )}
 
             {results && totalResults === 0 && (
               <div className={`${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-lg sm:rounded-xl border p-6 sm:p-12 text-center`}>
@@ -885,6 +1002,15 @@ export default function CandidateSearch({ darkMode }) {
           </div>
         )}
       </div>
+      {compareOpen && searchedJd && (
+        <CompareModal
+          candidateIds={selectedIds}
+          jd={searchedJd}
+          darkMode={darkMode}
+          onClose={() => setCompareOpen(false)}
+          onView={(id) => navigate(`/candidate/${id}`)}
+        />
+      )}
     </div>
   );
 }

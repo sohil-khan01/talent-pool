@@ -1,9 +1,9 @@
-import express from 'express';
+import {Router} from 'express';
 import multer from 'multer';
 import * as resumeController from '../controllers/resumeController.js';
 import { authenticateToken } from '../middleware/auth.js';
 
-const router = express.Router();
+const router = Router();
 
 // Accept any field name so frontend can use 'file', 'resume', etc.
 const upload = multer({

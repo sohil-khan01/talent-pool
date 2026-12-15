@@ -1,0 +1,29 @@
+﻿{
+  "name": "tpms-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP server for the Talent Pool Management System: lets an AI assistant work with candidates, job descriptions, pipelines and online tests through the website's own API.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "tpms-mcp": "src/index.js", "tpms": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "start:http": "node src/index.js --http",
+    "tpms": "node src/cli.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  }
+}
+
+

@@ -1,0 +1,47 @@
+﻿{
+    "mcpServers":  {
+                       "tpms-local":  {
+                                          "command":  "node",
+                                          "args":  [
+                                                       "C:/Users/DELL/Desktop/talent-pool/mcp-server/src/index.js"
+                                                   ],
+                                          "env":  {
+                                                      "TPMS_ENV":  "local"
+                                                  },
+                                          "disabled":  false,
+                                          "autoApprove":  [
+                                                              "get_dashboard_stats",
+                                                              "list_candidates",
+                                                              "get_candidate",
+                                                              "search_candidates_ai",
+                                                              "explain_candidate_match",
+                                                              "compare_candidates",
+                                                              "tailor_resume",
+                                                              "list_job_descriptions",
+                                                              "analyze_job_description",
+                                                              "match_candidates_to_job",
+                                                              "get_pipeline",
+                                                              "get_pipeline_health",
+                                                              "pipeline_candidate_insight",
+                                                              "list_test_categories",
+                                                              "list_test_schedules",
+                                                              "list_test_results",
+                                                              "get_test_result_details",
+                                                              "draft_email"
+                                                          ]
+                                      },
+                       "tpms-production":  {
+                                               "command":  "node",
+                                               "args":  [
+                                                            "C:/Users/DELL/Desktop/talent-pool/mcp-server/src/index.js"
+                                                        ],
+                                               "env":  {
+                                                           "TPMS_ENV":  "production"
+                                                       },
+                                               "disabled":  true,
+                                               "autoApprove":  [
+
+                                                               ]
+                                           }
+                   }
+}

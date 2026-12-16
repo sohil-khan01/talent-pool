@@ -1,4 +1,5 @@
 import { Candidate } from '../models/Candidate.js';
+import { Member } from '../models/Member.js';
 import { containsRegex, escapeRegex } from '../utils/regex.js';
 import { deleteFile } from '../utils/fileHelper.js';
 import { analyzeMatch, requirementsFromText, toMatchRow } from './candidateMatchService.js';
@@ -158,11 +159,13 @@ export class CandidateService {
       const total = await Candidate.countDocuments();
       const active = await Candidate.countDocuments({ threadType: 'ACTIVE' });
       const passive = await Candidate.countDocuments({ threadType: 'PASSIVE' });
-      const members = await Candidate.countDocuments({ isMember: true });
+      const members = await Member.countDocuments({ status: 'ACTIVE' });
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const newThisWeek = await Candidate.countDocuments({ createdAt: { $gte: weekAgo } });
 
       return {
         totalCandidates: total,
-        newThisWeek: Math.max(0, Math.floor(total * 0.15)),
+        newThisWeek,
         activePositions: 5,
         totalMembers: members,
         activeCandidates: active,

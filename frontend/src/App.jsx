@@ -55,6 +55,9 @@ function AppRoutes({ isAuthenticated, darkMode, setDarkMode, adminUser, handleLo
   // After login, redirect to the page user was trying to visit
   const from = location.state?.from?.pathname || '/dashboard';
 
+  // Check if current route is test portal (should hide sidebar)
+  const isTestRoute = location.pathname === '/test';
+
   if (!isAuthenticated) {
     return (
       <Suspense fallback={<PageLoader />}>
@@ -66,6 +69,19 @@ function AppRoutes({ isAuthenticated, darkMode, setDarkMode, adminUser, handleLo
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+    );
+  }
+
+  // If authenticated but on test route, show full-screen test (no sidebar)
+  if (isTestRoute) {
+    return (
+      <div className="h-screen w-screen overflow-hidden">
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/test" element={<CandidateTestPortal />} />
+          </Routes>
+        </Suspense>
+      </div>
     );
   }
 
@@ -93,7 +109,6 @@ function AppRoutes({ isAuthenticated, darkMode, setDarkMode, adminUser, handleLo
             <Route path="/candidate-search" element={<CandidateSearch darkMode={darkMode} />} />
             <Route path="/hiring-pipeline" element={<HiringPipeline darkMode={darkMode} />} />
             <Route path="/online-test" element={<OnlineTest darkMode={darkMode} />} />
-            <Route path="/test" element={<CandidateTestPortal />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Suspense>

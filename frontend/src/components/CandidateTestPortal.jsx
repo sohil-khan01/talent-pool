@@ -28,6 +28,30 @@ const Timer = ({ seconds, onExpire }) => {
     return () => clearInterval(ref.current);
   }, []);
 
+  // Voice alerts at 5 min and 2 min left (each is spoken once).
+  // A threshold is skipped if the test is not longer than it, so it never fires at the start.
+  const spokenRef = useRef({});
+  useEffect(() => {
+    const alerts = { 300: '5 minutes left. Please complete your test fast.', 120: '2 minutes left. Please complete your test fast.' };
+    const text = alerts[remaining];
+    if (!text || remaining >= seconds || spokenRef.current[remaining]) return;
+    spokenRef.current[remaining] = true;
+    try {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.95;
+      utterance.volume = 1;
+      window.speechSynthesis.speak(utterance);
+    } catch (err) {
+      console.warn('Voice alert failed:', err);
+    }
+  }, [remaining, seconds]);
+
+  // Stop any speech still playing when the timer goes away (test submitted)
+  useEffect(() => () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }, []);
+
   const m = Math.floor(remaining / 60);
   const s = remaining % 60;
   const isLow = remaining < 300; // last 5 min
@@ -576,6 +600,35 @@ const CandidateTestPortal = () => {
   const [submitError, setSubmitError] = useState('');
   const [hasProfileImage, setHasProfileImage] = useState(false);
   const [showProfileImageCapture, setShowProfileImageCapture] = useState(false);
+
+  // Prevent right-click context menu during test
+  useEffect(() => {
+    if (step === 'test') {
+      const preventContextMenu = (e) => e.preventDefault();
+      document.addEventListener('contextmenu', preventContextMenu);
+      return () => document.removeEventListener('contextmenu', preventContextMenu);
+    }
+  }, [step]);
+
+  // Prevent keyboard shortcuts during test (F12, Ctrl+Shift+I, etc.)
+  useEffect(() => {
+    if (step === 'test') {
+      const preventShortcuts = (e) => {
+        // F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+U
+        if (
+          e.keyCode === 123 || // F12
+          (e.ctrlKey && e.shiftKey && e.keyCode === 73) || // Ctrl+Shift+I
+          (e.ctrlKey && e.shiftKey && e.keyCode === 74) || // Ctrl+Shift+J
+          (e.ctrlKey && e.keyCode === 85) // Ctrl+U
+        ) {
+          e.preventDefault();
+          return false;
+        }
+      };
+      document.addEventListener('keydown', preventShortcuts);
+      return () => document.removeEventListener('keydown', preventShortcuts);
+    }
+  }, [step]);
 
   // The server picks the questions for this candidate's schedule and does not send the right answers.
   const loadTestQuestions = async () => {

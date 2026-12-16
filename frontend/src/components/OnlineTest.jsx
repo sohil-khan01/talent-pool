@@ -610,7 +610,7 @@ const SchedulesTab = ({ darkMode }) => {
     if (!form.testDate) { toast.warning('Please select a test date.'); return; }
     if (!form.interviewerName.trim()) { toast.warning('Interviewer name is required.'); return; }
     const dur = parseInt(form.testDurationMinutes, 10);
-    if (isNaN(dur) || dur < 15 || dur > 480) { toast.warning('Duration must be between 15 and 480 minutes.'); return; }
+    if (isNaN(dur) || dur < 5 || dur > 480) { toast.warning('Duration must be between 5 and 480 minutes.'); return; }
     
     // Validate that enough questions are available
     const maxQ = parseInt(form.maxQuestion, 10) || 10;

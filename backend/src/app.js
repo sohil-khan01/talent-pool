@@ -27,8 +27,9 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+// Files come in as multipart (multer, limits in the routes); JSON/form bodies are text only.
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ limit: '1mb', extended: true }));
 app.use(express.text());
 app.use('/uploads', express.static('uploads'));
 

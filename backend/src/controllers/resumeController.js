@@ -1,6 +1,7 @@
 import { Candidate } from '../models/Candidate.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { saveProfileImage, saveResume, deleteFile } from '../utils/fileHelper.js';
+import { checkResumeFile, checkPhotoFile } from '../utils/uploadRules.js';
 import { ResumeParserService, applyParsedResume, summariseParsed } from '../services/resumeParserService.js';
 import { escapeRegex } from '../utils/regex.js';
 import mongoose from 'mongoose';
@@ -37,31 +38,43 @@ const readResume = async (resumeFile) => {
 /** Maps readResume()'s result onto the names detailsResponse() expects. */
 const outcome = (read) => ({ parsed: read.data, parsedBy: read.parsedBy, aiError: read.aiError, readError: read.error });
 
+/** Rejects a bad resume (and photo, when sent) before any parsing or saving happens. */
+const checkUploads = (resumeFile, photoFile) => {
+  checkResumeFile(resumeFile);
+  if (photoFile) checkPhotoFile(photoFile);
+};
+
 /**
- * Stores the new resume (and photo) on disk and saves the candidate. The new files are written
- * first and the old ones removed only after the database save succeeded, so a failed save can
- * never leave the candidate pointing at a deleted file.
+ * Saves the new resume (uploads/resumes) and photo (uploads/profiles) and then the candidate.
+ * Each file write is verified on disk and throws if it failed, so the database only ever gets
+ * a resumePath / profileImagePath that really exists. The old files are removed only after the
+ * database save succeeded; if anything fails, the files written by this call are removed again
+ * and the candidate keeps its previous ones.
  */
 const persistCandidate = async (candidate, resumeFile, photoFile) => {
   const oldResume = candidate.resumePath;
   const oldPhoto = candidate.profileImagePath;
-  const created = [];
+  let newResume = null;
+  let newPhoto = null;
   try {
-    candidate.resumePath = await saveResume(resumeFile.buffer, resumeFile.originalname, resumeFile.mimetype);
-    created.push(candidate.resumePath);
+    const contentType = checkResumeFile(resumeFile);
+    newResume = await saveResume(resumeFile.buffer, resumeFile.originalname);
+    if (photoFile) newPhoto = await saveProfileImage(photoFile.buffer);
+
+    candidate.resumePath     = newResume;
     candidate.resumeFileName = resumeFile.originalname;
-    candidate.resumeFileType = resumeFile.mimetype;
-    if (photoFile) {
-      candidate.profileImagePath = await saveProfileImage(photoFile.buffer, photoFile.originalname);
-      created.push(candidate.profileImagePath);
-    }
+    candidate.resumeFileType = contentType;
+    if (newPhoto) candidate.profileImagePath = newPhoto;
     await candidate.save();
   } catch (err) {
-    created.forEach(deleteFile);
+    if (newResume) deleteFile(newResume);
+    if (newPhoto) deleteFile(newPhoto);
+    candidate.resumePath = oldResume;
+    candidate.profileImagePath = oldPhoto;
     throw err;
   }
-  if (oldResume && oldResume !== candidate.resumePath) deleteFile(oldResume);
-  if (photoFile && oldPhoto && oldPhoto !== candidate.profileImagePath) deleteFile(oldPhoto);
+  if (oldResume && oldResume !== newResume) deleteFile(oldResume);
+  if (newPhoto && oldPhoto && oldPhoto !== newPhoto) deleteFile(oldPhoto);
 };
 
 /** Turns the two database errors a client can cause into proper 4xx answers; anything else is rethrown. */
@@ -114,6 +127,7 @@ const detailsResponse = (candidate, { isNew, parsed, parsedBy, aiError, readErro
 export const upload = asyncHandler(async (req, res) => {
   const resumeFile = pickResumeFile(req.files);
   if (!resumeFile) return res.status(400).json({ message: 'No file provided' });
+  checkUploads(resumeFile, pickPhotoFile(req.files));
 
   const { name, email, phone, source, status, candidateId } = req.body;
   const read = await readResume(resumeFile);
@@ -158,6 +172,7 @@ export const upload = asyncHandler(async (req, res) => {
 export const uploadNew = asyncHandler(async (req, res) => {
   const resumeFile = pickResumeFile(req.files);
   if (!resumeFile) return res.status(400).json({ message: 'No file provided' });
+  checkUploads(resumeFile, null);
 
   const { name, email, phone, source, status } = req.body;
   if (!name || !email) return res.status(400).json({ message: 'name and email are required' });
@@ -189,6 +204,7 @@ export const uploadNew = asyncHandler(async (req, res) => {
 export const uploadData = asyncHandler(async (req, res) => {
   const resumeFile = pickResumeFile(req.files);
   if (!resumeFile) return res.status(400).json({ message: 'No file provided' });
+  checkUploads(resumeFile, null);
 
   const { userId } = req.body;
   if (!isValidId(userId)) return res.status(400).json({ message: 'Invalid user ID' });
@@ -214,20 +230,27 @@ export const download = asyncHandler(async (req, res) => {
 
   const candidate = await Candidate.findById(candidateId)
     .select('resumePath resumeFileName resumeFileType');
+  if (!candidate) return res.status(404).json({ message: 'Candidate not found' });
 
-  if (!candidate?.resumePath || !fs.existsSync(candidate.resumePath)) {
-    return res.status(404).json({ message: 'Resume not found' });
+  if (!candidate.resumePath || !fs.existsSync(candidate.resumePath)) {
+    return res.status(404).json({ message: 'No resume file is stored for this candidate. Please upload it again.' });
   }
+  const data = await fs.promises.readFile(candidate.resumePath);
 
+  // Header-safe filename: strip quotes / control characters, keep the original via filename*.
+  const fileName = candidate.resumeFileName || 'resume.pdf';
+  const asciiName = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
   res.set('Content-Type', candidate.resumeFileType || 'application/pdf');
-  res.set('Content-Disposition', `attachment; filename="${candidate.resumeFileName || 'resume.pdf'}"`);
-  res.sendFile(candidate.resumePath, { root: process.cwd() });
+  res.set('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`);
+  res.set('Content-Length', String(data.length));
+  res.send(data);
 });
 
 // ── POST /resumes/upload-profile-image ───────────────────────────────────────
 export const uploadProfileImage = asyncHandler(async (req, res) => {
   const photoFile = pickPhotoFile(req.files) || pickResumeFile(req.files);
   if (!photoFile) return res.status(400).json({ message: 'No image provided' });
+  checkPhotoFile(photoFile);
 
   const { candidateId } = req.body;
   if (!isValidId(candidateId)) return res.status(400).json({ message: 'Invalid candidate ID' });
@@ -235,11 +258,19 @@ export const uploadProfileImage = asyncHandler(async (req, res) => {
   const candidate = await Candidate.findById(candidateId);
   if (!candidate) return res.status(404).json({ message: 'Candidate not found' });
 
-  if (candidate.profileImagePath) deleteFile(candidate.profileImagePath);
-  candidate.profileImagePath = await saveProfileImage(photoFile.buffer, photoFile.originalname);
-  await candidate.save();
+  // Save the new photo first and remove the old one only after the database save succeeded.
+  const oldPhoto = candidate.profileImagePath;
+  const saved = await saveProfileImage(photoFile.buffer);
+  candidate.profileImagePath = saved;
+  try {
+    await candidate.save();
+  } catch (err) {
+    deleteFile(saved);
+    throw err;
+  }
+  if (oldPhoto && oldPhoto !== saved) deleteFile(oldPhoto);
 
-  res.json({ success: true, imagePath: `/${candidate.profileImagePath}` });
+  res.json({ success: true, imagePath: `/${saved}` });
 });
 
 // ── GET /resumes/profile-image/:candidateId ───────────────────────────────────

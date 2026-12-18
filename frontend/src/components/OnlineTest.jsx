@@ -2090,7 +2090,7 @@ const ResultsTab = ({ darkMode }) => {
                                 await candidatesAPI.downloadResume(r.user?.id);
                               } catch (error) {
                                 console.error('Failed to download resume:', error);
-                                toast.error('Failed to download resume. Please try again.');
+                                toast.error(error.message === 'Resume file not found' ? 'No resume file is stored for this candidate.' : 'Failed to download resume. Please try again.');
                               }
                             }} 
                             className="text-green-500 hover:text-green-700 cursor-pointer text-sm whitespace-nowrap" 
@@ -2151,7 +2151,7 @@ const ResultsTab = ({ darkMode }) => {
                         await candidatesAPI.downloadResume(r.user?.id);
                       } catch (error) {
                         console.error('Failed to download resume:', error);
-                        toast.error('Failed to download resume. Please try again.');
+                        toast.error(error.message === 'Resume file not found' ? 'No resume file is stored for this candidate.' : 'Failed to download resume. Please try again.');
                       }
                     }} className="flex-1 min-w-max px-2 py-1.5 bg-green-600 text-white rounded text-xs font-medium cursor-pointer hover:bg-green-700">📥 Resume</button>
                   </div>

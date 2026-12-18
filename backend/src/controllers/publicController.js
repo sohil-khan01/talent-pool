@@ -15,6 +15,7 @@ import { asyncHandler } from '../middleware/errorHandler.js';
 import { generateToken } from '../config/jwt.js';
 import { escapeRegex } from '../utils/regex.js';
 import { saveProfileImage, deleteFile } from '../utils/fileHelper.js';
+import { checkPhotoFile } from '../utils/uploadRules.js';
 import { mapQuestion, mapSchedule, populateSchedule, startSchedule, submitTest } from './testController.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -131,13 +132,18 @@ export const portalPhotoStatus = asyncHandler(async (req, res) => {
 export const portalPhotoUpload = asyncHandler(async (req, res) => {
   const file = (req.files || []).find((f) => /^image\//.test(f.mimetype)) || (req.files || [])[0];
   if (!file) return res.status(400).json({ message: 'No image provided' });
-  if (!/^image\//.test(file.mimetype)) return res.status(400).json({ message: 'The photo must be an image file' });
+  checkPhotoFile(file);
   const c = await Candidate.findById(req.candidate.candidateId);
   if (!c) return res.status(404).json({ message: 'Candidate not found' });
-  const saved = await saveProfileImage(file.buffer, file.originalname);
+  const saved = await saveProfileImage(file.buffer);
   const old = c.profileImagePath;
   c.profileImagePath = saved;
-  await c.save();
+  try {
+    await c.save();
+  } catch (err) {
+    deleteFile(saved);
+    throw err;
+  }
   if (old && old !== saved) deleteFile(old);
   res.json({ success: true, imagePath: `/${saved}` });
 });

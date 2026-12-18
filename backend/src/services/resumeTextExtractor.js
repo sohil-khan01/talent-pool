@@ -11,6 +11,29 @@ import mammoth from 'mammoth';
 // Import the library file directly. The package's index.js runs a debug routine that
 // tries to open a test PDF from the current directory when it is loaded through ESM.
 import pdf from 'pdf-parse/lib/pdf-parse.js';
+import { extractText as unpdfExtractText, getDocumentProxy } from 'unpdf';
+
+/**
+ * pdf-parse bundles pdf.js 1.10 (2017), which fails on many newer PDFs (Canva, recent Word,
+ * Google Docs exports) with errors like "Invalid number: s". It is tried first so files it can
+ * read keep producing the same text; anything it cannot read goes through current pdf.js (unpdf).
+ */
+const readPdfText = async (buffer) => {
+  let firstError;
+  try {
+    const text = (await pdf(buffer)).text || '';
+    if (text.trim().length >= 30) return text;
+  } catch (err) {
+    firstError = err;
+  }
+  try {
+    const doc = await getDocumentProxy(new Uint8Array(buffer));
+    const { text } = await unpdfExtractText(doc, { mergePages: false });
+    return (Array.isArray(text) ? text.join('\n\n') : text) || '';
+  } catch (err) {
+    throw firstError || err;
+  }
+};
 
 export class ResumeReadError extends Error {
   constructor(message) {
@@ -74,7 +97,7 @@ export const extractResumeText = async (buffer) => {
 
   try {
     if (kind === 'pdf') {
-      text = (await pdf(buffer)).text || '';
+      text = await readPdfText(buffer);
       if (text.trim().length < 30) {
         throw new ResumeReadError('This PDF has no selectable text (it looks like a scanned image). Please upload a text-based PDF or a DOCX file.');
       }

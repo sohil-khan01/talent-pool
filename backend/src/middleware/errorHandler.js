@@ -5,7 +5,12 @@
  * The body has a top-level `message` (what the UI shows) and the older `error` object.
  */
 const describe = (err) => {
+  if (err.type === 'entity.too.large') return { status: 413, message: 'Request body is too large.' };
   if (err.status || err.statusCode) return { status: err.status || err.statusCode, message: err.message };
+  if (err.name === 'MulterError') {
+    if (err.code === 'LIMIT_FILE_SIZE') return { status: 413, message: 'File is too large. Profile photos can be up to 5 MB and resumes up to 70 KB.' };
+    return { status: 400, message: err.code === 'LIMIT_FILE_COUNT' ? 'Too many files in one upload.' : err.message };
+  }
   if (err.name === 'ValidationError') {
     const text = Object.values(err.errors || {}).map((e) => e.message).join('; ') || err.message;
     return { status: 400, message: text };

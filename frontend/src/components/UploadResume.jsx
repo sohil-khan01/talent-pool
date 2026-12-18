@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { candidatesAPI, handleAPIError } from '../utils/api';
+import { RESUME_ACCEPT, RESUME_HINT, resumeFileError } from '../utils/uploadRules';
 import { HiDocumentText, HiCheckCircle, HiXCircle, HiLightBulb, HiPaperClip, HiChevronDown, HiPhoto, HiUser, HiUserPlus, HiXMark } from 'react-icons/hi2';
 
 const SOURCE_OPTIONS = [
@@ -71,25 +72,9 @@ const UploadResume = ({ darkMode }) => {
   };
 
   const validateAndSetFile = (selectedFile) => {
-    if (selectedFile.size > 10 * 1024 * 1024) {
-      setUploadResult({ success: false, message: 'File size exceeds 10MB limit.' });
-      return;
-    }
-    const allowed = [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'image/jpeg',
-      'image/jpg',
-      'image/png',
-      'image/gif',
-      'image/bmp',
-      'image/webp',
-      'text/plain',
-      'application/rtf'
-    ];
-    if (!allowed.includes(selectedFile.type)) {
-      setUploadResult({ success: false, message: 'Invalid file type. Accepted: PDF, DOC, DOCX, JPG, PNG, GIF, BMP, WebP, TXT, RTF.' });
+    const error = resumeFileError(selectedFile);
+    if (error) {
+      setUploadResult({ success: false, message: error });
       return;
     }
     setFile(selectedFile);
@@ -302,7 +287,7 @@ const UploadResume = ({ darkMode }) => {
               <input
                 type="file"
                 className="hidden"
-                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.bmp,.webp,.txt,.rtf"
+                accept={RESUME_ACCEPT}
                 onChange={handleFileChange}
                 disabled={uploading}
               />
@@ -313,7 +298,7 @@ const UploadResume = ({ darkMode }) => {
               </span>
             </label>
             <p className={`text-xs mt-4 ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
-              Supported: PDF, DOC, DOCX, JPG, PNG, GIF, BMP, WebP, TXT, RTF (Max 10MB)
+              {RESUME_HINT}
             </p>
           </div>
 

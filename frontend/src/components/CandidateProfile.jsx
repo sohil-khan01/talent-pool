@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { candidatesAPI, jdAPI, handleAPIError } from '../utils/api';
+import { RESUME_ACCEPT, RESUME_HINT, resumeFileError } from '../utils/uploadRules';
 import { 
   HiEnvelope, 
   HiPhone, 
@@ -426,16 +427,9 @@ const CandidateProfile = ({ candidateId: propCandidateId, darkMode }) => {
   const handleResumeFileChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Validate file type
-      const allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-      if (!allowed.includes(file.type)) {
-        setResumeUploadResult({ success: false, message: 'Invalid file type. Please upload PDF, DOC, or DOCX.' });
-        return;
-      }
-      
-      // Validate file size (max 10MB)
-      if (file.size > 10 * 1024 * 1024) {
-        setResumeUploadResult({ success: false, message: 'File size must be less than 10MB' });
+      const error = resumeFileError(file);
+      if (error) {
+        setResumeUploadResult({ success: false, message: error });
         return;
       }
       
@@ -1576,7 +1570,7 @@ const CandidateProfile = ({ candidateId: propCandidateId, darkMode }) => {
                 <input
                   type="file"
                   className="hidden"
-                  accept=".pdf,.doc,.docx"
+                  accept={RESUME_ACCEPT}
                   onChange={handleResumeFileChange}
                   disabled={uploadingResume}
                 />
@@ -1587,7 +1581,7 @@ const CandidateProfile = ({ candidateId: propCandidateId, darkMode }) => {
                 </span>
               </label>
               <p className={`text-xs mt-3 ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
-                Supported: PDF, DOC, DOCX (Max 10MB)
+                {RESUME_HINT}
               </p>
             </div>
 

@@ -2,13 +2,16 @@ import {Router} from 'express';
 import multer from 'multer';
 import * as resumeController from '../controllers/resumeController.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { PHOTO_UPLOAD_MAX_BYTES } from '../utils/uploadRules.js';
 
 const router = Router();
 
 // Accept any field name so frontend can use 'file', 'resume', etc.
+// The per-file cap here is the raw photo limit (photos are compressed afterwards); the
+// controller then enforces the real limits: resume ≤ 70 KB, stored photo ≤ 50 KB.
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 },
+  limits: { fileSize: PHOTO_UPLOAD_MAX_BYTES, files: 2, fields: 30 },
 }).any();
 
 router.use(authenticateToken);

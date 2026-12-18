@@ -6,7 +6,7 @@ const candidateSchema = new Schema(
     email: { type: String, required: true, unique: true },
     phone: { type: String, default: '' },
 
-    // ── File paths (stored on disk under uploads/) ────────────────────────
+    // ── File paths (stored on disk under backend/uploads/) ────────────────
     profileImagePath: { type: String, default: null }, // e.g. uploads/profiles/abc.webp
     resumePath:       { type: String, default: null }, // e.g. uploads/resumes/abc.pdf
     resumeFileName:   { type: String, default: '' },

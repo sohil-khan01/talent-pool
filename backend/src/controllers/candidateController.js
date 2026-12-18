@@ -97,19 +97,3 @@ export const scoreCandidate = asyncHandler(async (req, res) => {
   res.json(await CandidateService.scoreCandidate(req.params.id, jd));
 });
 
-// ── POST /api/resumes/upload (legacy route via candidateController) ───────────
-export const uploadResume = asyncHandler(async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'No file provided' });
-  const candidateId = isValidId(req.body.candidateId) ? req.body.candidateId : null;
-  const result = await CandidateService.uploadResume(candidateId, req.file, req.body);
-  res.json(result);
-});
-
-// ── GET /api/resumes/:candidateId (legacy) ────────────────────────────────────
-export const getResume = asyncHandler(async (req, res) => {
-  if (!isValidId(req.params.candidateId)) return badId(res, 'candidate ID');
-  const candidate = await CandidateService.getResume(req.params.candidateId);
-  res.set('Content-Type', candidate.resumeFileType || 'application/pdf');
-  res.set('Content-Disposition', `attachment; filename="${candidate.resumeFileName || 'resume.pdf'}"`);
-  res.send(candidate.resume);
-});

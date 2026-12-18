@@ -268,42 +268,6 @@ export class CandidateService {
     return { message: 'Candidate deleted successfully' };
   }
 
-  static async uploadResume(candidateId, file, candidateData) {
-    try {
-      let candidate = candidateId ? await Candidate.findById(candidateId).catch(() => null) : null;
-
-      if (!candidate) {
-        candidate = new Candidate({
-          name: candidateData?.name || 'Unknown',
-          email: candidateData?.email || `unknown_${Date.now()}@tpms.local`,
-          source: candidateData?.source || 'DIRECT_APPLY',
-          threadType: candidateData?.status || 'ACTIVE',
-        });
-      }
-
-      // Save to disk via fileHelper
-      const { saveResume } = await import('../utils/fileHelper.js');
-      candidate.resumePath     = await saveResume(file.buffer, file.originalname, file.mimetype);
-      candidate.resumeFileName = file.originalname;
-      candidate.resumeFileType = file.mimetype;
-      await candidate.save();
-
-      return { success: true, message: 'Resume uploaded successfully', candidateId: candidate._id.toString() };
-    } catch (error) {
-      throw new Error(`Failed to upload resume: ${error.message}`);
-    }
-  }
-
-  static async getResume(candidateId) {
-    try {
-      const candidate = await Candidate.findById(candidateId).select('resumePath resumeFileName resumeFileType');
-      if (!candidate?.resumePath) throw new Error('Resume not found');
-      return candidate;
-    } catch (error) {
-      throw new Error(`Failed to get resume: ${error.message}`);
-    }
-  }
-
   // ── Search / matching ──────────────────────────────────────────────────────
   // All of these score candidates with analyzeMatch (candidateMatchService.js) so the Talent Radar,
   // Uploaded JDs, Resume Customizer and the profile Analysis tab agree with each other.

@@ -1,8 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
-import { PDFDocument } from 'pdf-lib';
+import { PHOTO_MAX_BYTES } from './uploadRules.js';
 
+// Paths are relative to the backend folder (the server's working directory) and are stored
+// in the database as-is, e.g. "uploads/resumes/abc.pdf".
 const UPLOAD_ROOT = 'uploads';
 const PROFILE_DIR = path.join(UPLOAD_ROOT, 'profiles');
 const RESUME_DIR  = path.join(UPLOAD_ROOT, 'resumes');
@@ -16,94 +18,68 @@ export const ensureUploadDirs = () => {
 
 ensureUploadDirs();
 
+const uploadError = (message, status) => Object.assign(new Error(message), { status });
+
+const uniqueName = (ext) => `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
+
 /**
- * Compress and save a profile image.
- * Output: WebP, max 200×200 px, quality stepped down until ≤ 50 KB.
- * Returns the relative file path stored in DB, e.g. "uploads/profiles/abc.webp"
+ * Writes the file and checks it on disk. If the write fails or the size on disk does not match,
+ * the partial file is removed and an error is thrown, so no caller ever stores a path to a file
+ * that does not exist. Returns the path with forward slashes.
  */
-export const saveProfileImage = async (buffer, originalName) => {
-  const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.webp`;
-  const filepath = path.join(PROFILE_DIR, filename);
-
-  let quality = 90;
-  let output;
-
+const writeVerified = async (filepath, buffer, what) => {
   try {
-    // Step quality down until file is ≤ 50 KB (or quality hits 10)
-    while (quality >= 10) {
-      output = await sharp(buffer)
-        .resize(200, 200, { fit: 'cover', position: 'centre' })
-        .webp({ quality })
-        .toBuffer();
-
-      if (output.length <= 50 * 1024) break;
-      quality -= 10;
-    }
-
-    // If still over 50KB, use quality 10 (best effort)
-    const kb = (output.length / 1024).toFixed(1);
-    
-    fs.writeFileSync(filepath, output);
-    console.log(`📸 Profile image saved: ${filename}  (${kb} KB, quality=${quality})`);
-    return filepath.replace(/\\/g, '/');
-    
+    await fs.promises.writeFile(filepath, buffer);
+    const { size } = await fs.promises.stat(filepath);
+    if (size !== buffer.length) throw new Error(`size on disk ${size} does not match ${buffer.length}`);
   } catch (err) {
-    console.error(`⚠️  Sharp could not process image (${err.message}). Saving original.`);
-    // Fallback: save original
-    const fallbackFilename = `${Date.now()}-${Math.random().toString(36).slice(2)}${path.extname(originalName) || '.jpg'}`;
-    const fallbackPath = path.join(PROFILE_DIR, fallbackFilename);
-    fs.writeFileSync(fallbackPath, buffer);
-    return fallbackPath.replace(/\\/g, '/');
+    await fs.promises.rm(filepath, { force: true }).catch(() => {});
+    throw Object.assign(uploadError(`Could not save the ${what} on the server. Please try again.`, 500), { cause: err });
   }
+  return filepath.replace(/\\/g, '/');
 };
 
 /**
- * Compress and save a resume PDF to disk.
- * Automatically compresses PDF if over 50 KB using pdf-lib.
- * Returns the relative file path, e.g. "uploads/resumes/abc.pdf"
+ * Saves a resume (already checked by checkResumeFile) to uploads/resumes.
+ * Returns the relative path stored in DB, e.g. "uploads/resumes/abc.pdf".
  */
-export const saveResume = async (buffer, originalName, mimeType) => {
-  const ext = path.extname(originalName) || '.pdf';
-  const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
-  const filepath = path.join(RESUME_DIR, filename);
+export const saveResume = async (buffer, originalName) => {
+  const ext = path.extname(originalName || '').toLowerCase() || '.pdf';
+  const saved = await writeVerified(path.join(RESUME_DIR, uniqueName(ext)), buffer, 'resume');
+  console.log(`📄 Resume saved: ${saved}  (${(buffer.length / 1024).toFixed(1)} KB)`);
+  return saved;
+};
 
-  let finalBuffer = buffer;
-  let originalKb = (buffer.length / 1024).toFixed(1);
-
-  // Try to compress PDFs if over 50 KB
-  if (mimeType === 'application/pdf' && buffer.length > 50 * 1024) {
-    try {
-      console.log(`📄 Compressing PDF: ${originalKb} KB → ...`);
-      
-      const pdfDoc = await PDFDocument.load(buffer);
-      
-      // Save with compression
-      const compressedBuffer = await pdfDoc.save({
-        useObjectStreams: false,
-        addDefaultPage: false,
-        objectsPerTick: 50,
-      });
-
-      finalBuffer = Buffer.from(compressedBuffer);
-      const compressedKb = (finalBuffer.length / 1024).toFixed(1);
-      
-      console.log(`📄 PDF compressed: ${originalKb} KB → ${compressedKb} KB`);
-    } catch (err) {
-      console.warn(`⚠️  Could not compress PDF (${err.message}). Saving original.`);
-      finalBuffer = buffer; // Use original if compression fails
+/**
+ * Validate, compress and save a profile image.
+ * Output: WebP, 200×200 px, quality stepped down until ≤ 50 KB. Anything that cannot be decoded
+ * as an image, or cannot be brought under the limit, is rejected rather than saved as-is.
+ * The written file is checked on disk; if the check fails the file is removed and an error thrown,
+ * so callers never store a path that does not exist.
+ * Returns the relative file path stored in DB, e.g. "uploads/profiles/abc.webp"
+ */
+export const saveProfileImage = async (buffer) => {
+  let output;
+  let quality = 90;
+  try {
+    for (; quality >= 10; quality -= 10) {
+      output = await sharp(buffer)
+        .rotate() // respect phone EXIF orientation
+        .resize(200, 200, { fit: 'cover', position: 'centre' })
+        .webp({ quality })
+        .toBuffer();
+      if (output.length <= PHOTO_MAX_BYTES) break;
     }
+  } catch (err) {
+    throw uploadError('This file could not be read as an image. Please upload a JPG, PNG or WEBP photo.', 400);
+  }
+  if (output.length > PHOTO_MAX_BYTES) {
+    throw uploadError(`Profile photo could not be compressed under ${PHOTO_MAX_BYTES / 1024} KB. Please use a simpler image.`, 413);
   }
 
-  fs.writeFileSync(filepath, finalBuffer);
-  const finalKb = (finalBuffer.length / 1024).toFixed(1);
-  
-  if (finalBuffer.length > 50 * 1024) {
-    console.warn(`⚠️  Resume saved at ${finalKb} KB (exceeds 50 KB target): ${filename}`);
-  } else {
-    console.log(`📄 Resume saved: ${filename}  (${finalKb} KB)`);
-  }
-
-  return filepath.replace(/\\/g, '/');
+  const saved = await writeVerified(path.join(PROFILE_DIR, uniqueName('.webp')), output, 'profile photo');
+  console.log(`📸 Profile image saved: ${saved}  (${(output.length / 1024).toFixed(1)} KB, quality=${quality})`);
+  return saved;
 };
 
 /**

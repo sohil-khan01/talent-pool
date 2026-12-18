@@ -1,17 +1,6 @@
 node_modules/
 .env
-.env.local
-.DS_Store
-uploads/
-dist/
-build/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
-.env.*.local
+# OAuth signing key, registered clients and refresh-token hashes (built-in authorization server)
+.oauth/
+.oauth-synthetic/

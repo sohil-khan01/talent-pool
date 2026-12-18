@@ -1,6 +1,6 @@
 {
   "clients": {
-    "5203a530-25ea-4d78-a0b8-86954b679b35": {
+    "c67772a4-54a6-40f3-a53a-2c202af788cf": {
       "redirect_uris": [
         "https://chatgpt.com/connector/oauth/od0iJ2CUAe4d"
       ],
@@ -13,10 +13,21 @@
         "code"
       ],
       "client_name": "ChatGPT",
-      "client_id": "5203a530-25ea-4d78-a0b8-86954b679b35",
-      "client_id_issued_at": 1797506830
+      "client_id": "c67772a4-54a6-40f3-a53a-2c202af788cf",
+      "client_id_issued_at": 1797575074
     }
   },
-  "refresh": {},
+  "refresh": {
+    "5ae48575189e8de2ca4fe8bf7eed8e98dec75256615ac0453f482d20cc72d3fe": {
+      "clientId": "c67772a4-54a6-40f3-a53a-2c202af788cf",
+      "memberId": "6b0690bdf4af4ee8a90f42c5",
+      "scopes": [
+        "tpms.read"
+      ],
+      "resource": "https://outer-graceful-overhead.ngrok-free.dev/mcp",
+      "family": "tsvjl0Xf7V8Wo8g8",
+      "exp": 1800167108
+    }
+  },
   "usedRefresh": {}
 }

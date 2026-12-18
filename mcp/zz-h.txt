@@ -1,0 +1,17 @@
+16: ## How it fits the existing project
+23: ## Install and configure (Windows PowerShell)
+52: ## Run
+64: ## MCP Inspector
+87: ## Developer console in the website (`/mcp-dev`)
+112: ## Tests
+129: ## Tools
+155: ### Gaps in the existing data model
+168: ### Example (actual output, synthetic database)
+185: ## Connecting ChatGPT (private, Phase 1F)
+191: * **Real development data needs OAuth.** Register an API (resource) in an OAuth 2.1 provid
+196: ### Demo instance for ChatGPT (no login, synthetic data)
+222: ### Option A: OpenAI Secure MCP Tunnel (recommended)
+240: ### Option B: ngrok (temporary HTTPS URL)
+249: ### Add it in ChatGPT (both options)
+258: ## Security summary
+269: ## Production readiness checklist (not done in Phase 1)

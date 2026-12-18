@@ -1,0 +1,22 @@
+{
+  "clients": {
+    "5203a530-25ea-4d78-a0b8-86954b679b35": {
+      "redirect_uris": [
+        "https://chatgpt.com/connector/oauth/od0iJ2CUAe4d"
+      ],
+      "token_endpoint_auth_method": "none",
+      "grant_types": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "response_types": [
+        "code"
+      ],
+      "client_name": "ChatGPT",
+      "client_id": "5203a530-25ea-4d78-a0b8-86954b679b35",
+      "client_id_issued_at": 1797506830
+    }
+  },
+  "refresh": {},
+  "usedRefresh": {}
+}
